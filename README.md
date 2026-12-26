@@ -1,5 +1,4 @@
 # Travelogue
-* [Link to site](https://travelogue.herokuapp.com)
 * Travelogue is for people that enjoy to travel but mainly for my partner who is a flight attendant so she can plan and track her trips!
 
 ## Tech Used
@@ -8,7 +7,8 @@ Django
 PostgreSQL
 Python
 Bootstrap
-Heroku
+Render
+Neon
 ```
 
 ## Installation
@@ -37,7 +37,7 @@ Navigate to the project directory and run this command to install all the requir
 pip install -r requirements.txt
 ```
 6. Configure the settings: 
-Open the settings.py file and make sure the database, email and other configurations are set up properly.
+Copy `.env.example` to `.env` and set `DATABASE_URL` to your Postgres database.
 
 7. Run migrations by running this command to create the necessary tables in your database.
 ```

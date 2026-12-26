@@ -9,10 +9,9 @@ https://docs.djangoproject.com/en/4.1/topics/settings/
 For the full list of settings and their values, see
 https://docs.djangoproject.com/en/4.1/ref/settings/
 """
+import dj_database_url
 import environ
-import os
 from pathlib import Path
-import django_heroku
 
 
 env = environ.Env()
@@ -24,12 +23,21 @@ environ.Env.read_env()
 # See https://docs.djangoproject.com/en/4.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = env('SECRET_KEY', default="unsafe-secret-key")
+DEBUG = env.bool('DEBUG', default=False)
+SECRET_KEY = env('SECRET_KEY', default='unsafe-secret-key' if DEBUG else environ.Env.NOTSET)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = env('DEBUG')
+ALLOWED_HOSTS = ['localhost', '127.0.0.1']
 
-ALLOWED_HOSTS = ['localhost']
+# Render sets this to the site's public hostname
+RENDER_HOST = env('RENDER_EXTERNAL_HOSTNAME', default='')
+if RENDER_HOST:
+    ALLOWED_HOSTS.append(RENDER_HOST)
+    CSRF_TRUSTED_ORIGINS = [f'https://{RENDER_HOST}']
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    ACCOUNT_DEFAULT_HTTP_PROTOCOL = 'https'
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 
 AUTHENTICATION_BACKENDS = [
@@ -56,7 +64,6 @@ INSTALLED_APPS = [
     'allauth.account',
     'allauth.socialaccount',
 
-    'allauth.socialaccount.providers.google',
     # 'allauth.socialaccount.providers.apple',
     # 'allauth.socialaccount.providers.github',
 
@@ -78,8 +85,17 @@ SOCIALACCOUNT_PROVIDERS = {
     }
 }
 
+# Google sign-in turns on when both keys are set
+if env('GOOGLE_CLIENT_ID', default=''):
+    INSTALLED_APPS.append('allauth.socialaccount.providers.google')
+    SOCIALACCOUNT_PROVIDERS['google']['APP'] = {
+        'client_id': env('GOOGLE_CLIENT_ID'),
+        'secret': env('GOOGLE_CLIENT_SECRET'),
+    }
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -114,12 +130,9 @@ WSGI_APPLICATION = 'travel_project.wsgi.application'
 # https://docs.djangoproject.com/en/4.1/ref/settings/#databases
 
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'capstone',
-        'USER': env('DB_USER'),
-        'PASSWORD': env('DB_PASS'),
-    }
+    'default': dj_database_url.config(
+        default='postgres:///capstone', conn_max_age=600, conn_health_checks=True
+    )
 }
 
 
@@ -158,6 +171,11 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/4.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedStaticFilesStorage'
+
+# No mail server is configured, so account emails are written to the log
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.1/ref/settings/#default-auto-field
@@ -169,5 +187,3 @@ LOGIN_REDIRECT_URL = 'home'
 ACCOUNT_LOGOUT_REDIRECT_URL = 'home'
 
 CRISPY_TEMPLATE_PACK = 'bootstrap4'
-
-django_heroku.settings(locals())
